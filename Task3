@@ -1,0 +1,60 @@
+import os
+import numpy as np
+import pandas as pd
+
+
+class TechStackRecommender:
+
+    def __init__(self, dataset_path):
+        if not os.path.exists(dataset_path):
+            raise FileNotFoundError(
+                f"Missing required dataset: '{dataset_path}'. Please ensure it is in the working directory."
+            )
+
+        self.df = pd.read_csv(dataset_path)
+        if "role" not in self.df.columns or "skills" not in self.df.columns:
+            raise ValueError(
+                "Dataset must contain 'role' and 'skills' columns."
+            )
+
+        self.df["clean_skills"] = (
+            self.df["skills"].astype(str).str.lower().str.strip()
+        )
+        self.vocabulary = self._build_vocabulary()
+
+    def _build_vocabulary(self):
+        vocab = set()
+        for skills_str in self.df["clean_skills"]:
+            tags = [t.strip() for t in skills_str.replace(";", ",").split(",")]
+            vocab.update(tags)
+        return sorted(list(vocab))
+
+    def _vectorize(self, skills_list):
+        vector = np.zeros(len(self.vocabulary))
+        cleaned_inputs = [str(skill).lower().strip() for skill in skills_list]
+
+        for skill in cleaned_inputs:
+            if skill in self.vocabulary:
+                idx = self.vocabulary.index(skill)
+                vector[idx] = 1
+        return vector
+
+    def calculate_cosine_similarity(self, vec_a, vec_b):
+        dot_product = np.dot(vec_a, vec_b)
+        norm_a = np.linalg.norm(vec_a)
+        norm_b = np.linalg.norm(vec_b)
+
+        if norm_a == 0 or norm_b == 0:
+            return 0.0
+
+        return dot_product / (norm_a * norm_b)
+
+    def get_top_n_recommendations(self, user_skills, n=3):
+        if len(user_skills) < 3:
+            print(
+                "[Warning] For optimal data density and accuracy, please input at least 3 skills."
+            )
+
+        user_vector = self._vectorize(user_skills)
+
+        if np.linalg.norm(user_vector) == 0
